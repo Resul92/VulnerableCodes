@@ -1,31 +1,48 @@
 const express = require('express');
+const { spawn } = require('child_process');
 const { connectToDatabase } = require('./database');
-const config = require('./config');
 
 const app = express();
 app.use(express.json());
 
-// Vulnerable endpoint for SQL Injection
+const ALLOWED_COMMANDS = new Set(['ls', 'pwd', 'whoami']);
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 app.get('/user', (req, res) => {
     const userId = req.query.id;
-    const query = `SELECT * FROM users WHERE id = ${userId};`; // SQL Injection vulnerability
-    // Execute query...
+    if (!/^\d+$/.test(userId)) {
+        return res.status(400).send('Invalid user ID');
+    }
 
-    res.send("User data");
+    const query = 'SELECT * FROM users WHERE id = ?;';
+    // Execute query with bound parameter: query, [userId]
+
+    res.send('User data');
 });
 
-// Vulnerable endpoint for XSS
 app.get('/greet', (req, res) => {
-    const name = req.query.name;
-    res.send(`<h1>Hello, ${name}</h1>`); // XSS vulnerability
+    const name = req.query.name || '';
+    res.send(`<h1>Hello, ${escapeHtml(name)}</h1>`);
 });
 
-// Vulnerable endpoint for Command Injection
 app.get('/exec', (req, res) => {
     const command = req.query.cmd;
-    require('child_process').exec(command, (error, stdout, stderr) => {
-        res.send(stdout); // Command Injection vulnerability
-    });
+    if (!ALLOWED_COMMANDS.has(command)) {
+        return res.status(400).send('Invalid command');
+    }
+
+    const child = spawn(command, [], { shell: false });
+    let stdout = '';
+    child.stdout.on('data', (data) => { stdout += data; });
+    child.on('close', () => res.send(stdout));
 });
 
 app.listen(3000, () => {

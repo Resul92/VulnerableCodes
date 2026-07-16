@@ -2,25 +2,37 @@ import 'package:express/express.dart';
 import '../lib/database.dart';
 import 'config.dart';
 
+String escapeHtml(String value) {
+  return value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+}
+
 void main() {
   var app = Express();
 
-  // Vulnerable endpoint for SQL Injection
   app.get('/user', (req, res) {
     var userId = req.query['id'];
-    var sql = "SELECT * FROM users WHERE id = $userId;";  // SQL Injection vulnerability
-    // Execute SQL query...
+    if (userId is! String || !RegExp(r'^\d+$').hasMatch(userId)) {
+      res.status(400).send('Invalid user ID');
+      return;
+    }
 
-    res.send("User data");
+    var sql = 'SELECT * FROM users WHERE id = ?;';
+    // Execute SQL query with bound parameter
+
+    res.send('User data');
   });
 
-  // Vulnerable endpoint for XSS
   app.get('/greet', (req, res) {
-    var name = req.query['name'];
-    res.send("<h1>Hello, $name</h1>");  // XSS vulnerability
+    var name = req.query['name']?.toString() ?? '';
+    res.send('<h1>Hello, ${escapeHtml(name)}</h1>');
   });
 
   app.listen(3000, () {
-    print("App listening on port 3000");
+    print('App listening on port 3000');
   });
 }

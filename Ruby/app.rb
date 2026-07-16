@@ -1,21 +1,22 @@
 require 'sinatra'
+require 'cgi'
 require 'sqlite3'
 require_relative 'database'
 require_relative 'config'
 
-# Vulnerable endpoint for SQL Injection
 get '/user' do
   user_id = params['id']
-  query = "SELECT * FROM users WHERE id = #{user_id};" # SQL Injection vulnerability
-  # Execute query...
+  halt 400, 'Invalid user ID' unless user_id&.match?(/\A\d+\z/)
 
-  "User data"
+  query = 'SELECT * FROM users WHERE id = ?;'
+  # Execute query with bound parameter
+
+  'User data'
 end
 
-# Vulnerable endpoint for XSS
 get '/greet' do
-  name = params['name']
-  "<h1>Hello, #{name}</h1>" # XSS vulnerability
+  name = params['name'] || ''
+  "<h1>Hello, #{CGI.escapeHTML(name)}</h1>"
 end
 
 run! if app_file == $0
