@@ -1,25 +1,28 @@
 #!/usr/bin/perl
 use strict;
 use warnings;
-use CGI qw(:standard);
+use CGI qw(:standard escapeHTML);
 use DBI;
-use lib './';  # Include local library path
+use lib './';
 require 'config.pl';
 require 'database.pl';
 
 print header;
 
-# Vulnerable endpoint for SQL Injection
 if (param('id')) {
     my $user_id = param('id');
-    my $query = "SELECT * FROM users WHERE id = $user_id";  # SQL Injection vulnerability
-    # Execute query...
+    unless ($user_id =~ /^\d+$/) {
+        print "Invalid user ID.";
+        exit;
+    }
+
+    my $query = 'SELECT * FROM users WHERE id = ?';
+    # Execute query with bound parameter
 
     print "User data";
 }
 
-# Vulnerable endpoint for XSS
 if (param('name')) {
     my $name = param('name');
-    print "<h1>Hello, $name</h1>";  # XSS vulnerability
+    print "<h1>Hello, " . escapeHTML($name) . "</h1>";
 }

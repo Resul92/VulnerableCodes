@@ -6,7 +6,13 @@ namespace VulnerableApp.Controllers
 {
     public class HomeController : Controller
     {
-        private string connectionString = "Server=myserver;Database=mydb;User Id=admin;Password=12345;"; // Hardcoded Secret
+        private readonly string connectionString;
+
+        public HomeController()
+        {
+            connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
+                ?? throw new InvalidOperationException("DB_CONNECTION_STRING environment variable is required");
+        }
 
         public ActionResult Index()
         {
@@ -15,11 +21,18 @@ namespace VulnerableApp.Controllers
 
         public ActionResult GetUser(string username)
         {
-            string query = "SELECT * FROM Users WHERE Username = '" + username + "'"; // SQL Injection Vulnerability
-            
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                return new HttpStatusCodeResult(400, "Username is required");
+            }
+
             using (SqlConnection connection = new SqlConnection(connectionString))
             {
-                SqlCommand command = new SqlCommand(query, connection);
+                SqlCommand command = new SqlCommand(
+                    "SELECT * FROM Users WHERE Username = @username",
+                    connection
+                );
+                command.Parameters.AddWithValue("@username", username);
                 connection.Open();
                 SqlDataReader reader = command.ExecuteReader();
                 while (reader.Read())

@@ -2,26 +2,28 @@
 require 'config.php';
 require 'database.php';
 
-// Database connection to demo.db
-$db = new PDO('sqlite:/Users/navidfazle.rabbi/Documents/Project/smithy-visualizer/VulnerableCodes/PHP/demo.db');
+$dbPath = __DIR__ . '/demo.db';
+$db = new PDO('sqlite:' . $dbPath);
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// Enable error reporting for debugging
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
-// Secure endpoint for SQL Injection
+$allowedCommands = ['ls', 'pwd', 'whoami'];
+
 if (isset($_GET['id'])) {
     $user_id = $_GET['id'];
+    if (!ctype_digit($user_id)) {
+        echo "Invalid user ID.";
+        exit;
+    }
 
-    // Allowing for SQL Injection testing (for demonstration only)
-    // Directly use the input in the SQL query without sanitization
-    $query = "SELECT * FROM users WHERE id = '$user_id'"; // Vulnerable to SQL injection
-    $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt = $db->prepare('SELECT * FROM users WHERE id = :id');
+    $stmt->execute(['id' => (int)$user_id]);
     $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
+
     if ($users) {
-        echo "User data: " . htmlspecialchars(json_encode($users)); // Output user data safely
+        echo "User data: " . htmlspecialchars(json_encode($users), ENT_QUOTES, 'UTF-8');
     } else {
         echo "No users found.";
     }
@@ -29,15 +31,18 @@ if (isset($_GET['id'])) {
 
 if (isset($_GET['name'])) {
     $name = $_GET['name'];
-    echo "<h1>Hello, " . $name . "</h1>"; // This will allow XSS to execute if not sanitized
+    echo "<h1>Hello, " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "</h1>";
 }
 
-// Command Injection Vulnerability
 if (isset($_GET['command'])) {
     $command = $_GET['command'];
-    // Execute the command directly without sanitization
-    $output = shell_exec($command);
-    echo "<pre>Command Output: " . htmlspecialchars($output) . "</pre>"; // Display output
+    if (!in_array($command, $allowedCommands, true)) {
+        echo "Invalid command.";
+        exit;
+    }
+
+    $output = shell_exec(escapeshellcmd($command));
+    echo "<pre>Command Output: " . htmlspecialchars($output ?? '', ENT_QUOTES, 'UTF-8') . "</pre>";
 }
 ?>
 

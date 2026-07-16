@@ -1,22 +1,24 @@
 #include <iostream>
 #include <string>
-#include <cstdlib>
 #include <cstring>
 
 using namespace std;
 
-// Vulnerable function with buffer overflow
-void vulnerableFunction(char *input) {
-    char buffer[50];
-    strcpy(buffer, input); // Buffer overflow vulnerability
+constexpr size_t BUFFER_SIZE = 50;
+
+void vulnerableFunction(const char *input) {
+    char buffer[BUFFER_SIZE];
+    if (strlen(input) >= BUFFER_SIZE) {
+        cerr << "Input too long" << endl;
+        return;
+    }
+    strncpy(buffer, input, BUFFER_SIZE - 1);
+    buffer[BUFFER_SIZE - 1] = '\0';
     cout << "Buffer content: " << buffer << endl;
 }
 
-// Command Injection example
-void commandInjectionExample(char *userInput) {
-    char command[100];
-    sprintf(command, "echo %s", userInput); // Command Injection vulnerability
-    system(command);
+void commandInjectionExample(const char *userInput) {
+    cout << "Echo output: " << userInput << endl;
 }
 
 int main(int argc, char *argv[]) {
@@ -25,10 +27,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // Test buffer overflow
     vulnerableFunction(argv[1]);
-
-    // Test command injection
     commandInjectionExample(argv[1]);
 
     return 0;
