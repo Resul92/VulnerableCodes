@@ -1,2 +1,2 @@
-DB_PASSWORD = "supersecretpassword" # Plaintext secret
-API_KEY = "12345-ABCDE"              # Another plaintext secret
+DB_PASSWORD = ENV.fetch('DB_PASSWORD')
+API_KEY = ENV.fetch('API_KEY')

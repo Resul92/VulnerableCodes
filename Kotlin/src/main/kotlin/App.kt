@@ -23,15 +23,21 @@ fun main() {
         routing {
             get("/user") {
                 val userId = call.request.queryParameters["id"]
-                val query = "SELECT * FROM users WHERE id = $userId" // SQL Injection vulnerability
-                // Execute query...
+                if (userId.isNullOrBlank() || !userId.all { it.isDigit() }) {
+                    call.respond(HttpStatusCode.BadRequest, "Invalid user ID")
+                    return@get
+                }
+
+                val query = "SELECT * FROM users WHERE id = ?"
+                // Execute query with bound parameter
 
                 call.respondText("User data")
             }
 
             get("/greet") {
-                val name = call.request.queryParameters["name"]
-                call.respondText("<h1>Hello, $name</h1>", ContentType.Text.Html) // XSS vulnerability
+                val name = call.request.queryParameters["name"] ?: ""
+                val escapedName = TextUtils.htmlEncode(name)
+                call.respondText("<h1>Hello, $escapedName</h1>", ContentType.Text.Html)
             }
         }
     }.start(wait = true)
@@ -40,4 +46,19 @@ fun main() {
 object Users : Table() {
     val id = integer("id").autoIncrement()
     val name = varchar("name", 50)
+}
+
+private object TextUtils {
+    fun htmlEncode(value: String): String = buildString {
+        value.forEach { ch ->
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&#39;")
+                else -> append(ch)
+            }
+        }
+    }
 }

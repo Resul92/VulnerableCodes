@@ -1,16 +1,19 @@
-from flask import Flask, request, render_template_string
-from markupsafe import escape  # Import escape from markupsafe
+from flask import Flask, request
+from markupsafe import escape
 import sqlite3
+import subprocess
 
 app = Flask(__name__)
+
+ALLOWED_COMMANDS = frozenset({"ls", "pwd", "whoami"})
 
 # Database setup (for demonstration purposes)
 def init_db():
     conn = sqlite3.connect('demo.db')
     c = conn.cursor()
     c.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT)')
-    c.execute("INSERT INTO users (username, password) VALUES ('admin', 'password123')")
-    c.execute("INSERT INTO users (username, password) VALUES ('user', 'userpass')")
+    c.execute("INSERT OR IGNORE INTO users (username, password) VALUES ('admin', 'password123')")
+    c.execute("INSERT OR IGNORE INTO users (username, password) VALUES ('user', 'userpass')")
     conn.commit()
     conn.close()
 
@@ -38,30 +41,32 @@ def home():
 @app.route('/sqli')
 def sqli():
     user_id = request.args.get('user_id')
-    # Vulnerable to SQL Injection
+    if not user_id or not user_id.isdigit():
+        return "Invalid user ID", 400
+
     conn = sqlite3.connect('demo.db')
     c = conn.cursor()
-    query = f"SELECT * FROM users WHERE id = {user_id}"  # Vulnerable to SQL injection
-    c.execute(query)
+    c.execute("SELECT * FROM users WHERE id = ?", (int(user_id),))
     user = c.fetchall()
     conn.close()
-    
+
     return f"User data: {user}"
 
 @app.route('/xss')
 def xss():
-    name = request.args.get('name')
-    # Vulnerable to XSS
-    return f"<h1>Hello, {name}</h1>"  # Output without escaping to allow XSS
+    name = request.args.get('name', '')
+    return f"<h1>Hello, {escape(name)}</h1>"
 
 @app.route('/command')
 def command_injection():
-    command = request.args.get('command')
-    # Vulnerable to Command Injection
-    import os
-    output = os.popen(command).read()
+    command = request.args.get('command', '')
+    if command not in ALLOWED_COMMANDS:
+        return "Invalid command", 400
+
+    result = subprocess.run([command], capture_output=True, text=True, check=False)
+    output = result.stdout or result.stderr
     return f"<pre>Command Output: {escape(output)}</pre>"
 
 if __name__ == '__main__':
-    init_db()  # Initialize the database
-    app.run(debug=True, host='0.0.0.0', port=6789)
+    init_db()
+    app.run(debug=False, host='0.0.0.0', port=6789)

@@ -1,4 +1,11 @@
 package main
 
-const dbPassword = "supersecretpassword" // Plaintext secret
-const apiKey = "12345-ABCDE"              // Another plaintext secret
+import "os"
+
+func getDbPassword() string {
+    return os.Getenv("DB_PASSWORD")
+}
+
+func getApiKey() string {
+    return os.Getenv("API_KEY")
+}

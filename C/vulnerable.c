@@ -2,18 +2,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Vulnerable function with buffer overflow
-void vulnerableFunction(char *input) {
-    char buffer[50];
-    strcpy(buffer, input); // Buffer overflow vulnerability
+#define BUFFER_SIZE 50
+
+void vulnerableFunction(const char *input) {
+    char buffer[BUFFER_SIZE];
+    if (strlen(input) >= BUFFER_SIZE) {
+        fprintf(stderr, "Input too long\n");
+        return;
+    }
+    strncpy(buffer, input, BUFFER_SIZE - 1);
+    buffer[BUFFER_SIZE - 1] = '\0';
     printf("Buffer content: %s\n", buffer);
 }
 
-// SQL Injection example
-void sqlInjectionExample(char *userInput) {
-    char query[100];
-    sprintf(query, "SELECT * FROM users WHERE username = '%s';", userInput); // SQL Injection vulnerability
-    printf("SQL Query: %s\n", query);
+void sqlInjectionExample(const char *userInput) {
+    char query[256];
+    snprintf(query, sizeof(query), "SELECT * FROM users WHERE username = ?;");
+    printf("SQL Query template: %s\n", query);
+    printf("Bind parameter: %s\n", userInput);
 }
 
 int main(int argc, char *argv[]) {
@@ -22,10 +28,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // Test buffer overflow
     vulnerableFunction(argv[1]);
-
-    // Test SQL injection
     sqlInjectionExample(argv[1]);
 
     return 0;

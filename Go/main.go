@@ -3,33 +3,50 @@ package main
 import (
     "database/sql"
     "fmt"
+    "html/template"
     "log"
     "net/http"
-    _ "github.com/go-sql-driver/mysql" // MySQL driver
-    "html/template"
+    "os"
+    _ "github.com/go-sql-driver/mysql"
 )
 
 var db *sql.DB
 
-// Vulnerable endpoint for SQL Injection
 func userHandler(w http.ResponseWriter, r *http.Request) {
     userId := r.URL.Query().Get("id")
-    query := fmt.Sprintf("SELECT * FROM users WHERE id = %s;", userId) // SQL Injection vulnerability
-    // Execute query...
+    if userId == "" {
+        http.Error(w, "Invalid user ID", http.StatusBadRequest)
+        return
+    }
+
+    for _, c := range userId {
+        if c < '0' || c > '9' {
+            http.Error(w, "Invalid user ID", http.StatusBadRequest)
+            return
+        }
+    }
+
+    query := "SELECT * FROM users WHERE id = ?;"
+    _ = query
+    // Execute query with bound parameter
 
     fmt.Fprintf(w, "User data")
 }
 
-// Vulnerable endpoint for XSS
 func greetHandler(w http.ResponseWriter, r *http.Request) {
     name := r.URL.Query().Get("name")
-    tmpl := `<h1>Hello, %s</h1>` // XSS vulnerability
-    fmt.Fprintf(w, tmpl, name)
+    tmpl := template.Must(template.New("greet").Parse(`<h1>Hello, {{.}}</h1>`))
+    tmpl.Execute(w, name)
 }
 
 func main() {
+    dsn := os.Getenv("DATABASE_DSN")
+    if dsn == "" {
+        log.Fatal("DATABASE_DSN environment variable is required")
+    }
+
     var err error
-    db, err = sql.Open("mysql", "user:password@/dbname") // Placeholder for database connection
+    db, err = sql.Open("mysql", dsn)
     if err != nil {
         log.Fatal(err)
     }

@@ -1,8 +1,9 @@
-# Configuration file with plaintext secrets
-dbPassword = "supersecretpassword"  # Plaintext secret
-apiKey = "12345-ABCDE"  # Another plaintext secret
+dbPassword = process.env.DB_PASSWORD
+apiKey = process.env.API_KEY
 
-module.exports = {
+unless dbPassword? and apiKey?
+  throw new Error 'DB_PASSWORD and API_KEY environment variables are required'
+
+module.exports =
   dbPassword: dbPassword
   apiKey: apiKey
-}

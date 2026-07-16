@@ -1,22 +1,32 @@
 import express from 'express';
 import { connectToDatabase } from './database';
-import { dbPassword } from './config';
 
 const app = express();
 
-// Vulnerable endpoint for SQL Injection
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 app.get('/user', (req, res) => {
     const userId = req.query.id;
-    const query = `SELECT * FROM users WHERE id = ${userId};`; // SQL Injection vulnerability
-    // Execute query...
+    if (typeof userId !== 'string' || !/^\d+$/.test(userId)) {
+        return res.status(400).send('Invalid user ID');
+    }
 
-    res.send("User data");
+    const query = 'SELECT * FROM users WHERE id = ?;';
+    // Execute query with bound parameter: query, [userId]
+
+    res.send('User data');
 });
 
-// Vulnerable endpoint for XSS
 app.get('/greet', (req, res) => {
-    const name = req.query.name;
-    res.send(`<h1>Hello, ${name}</h1>`); // XSS vulnerability
+    const name = typeof req.query.name === 'string' ? req.query.name : '';
+    res.send(`<h1>Hello, ${escapeHtml(name)}</h1>`);
 });
 
 app.listen(3000, () => {
